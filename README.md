@@ -128,6 +128,9 @@ Ensure all seven containers are up:
 ```bash
 docker ps
 ```
+
+If a container cannot start because a port is taken, free it or change the host port in `docker-compose.yml`. The stack uses 5432, 8080, 8081, 8082, 8083, and 9092.
+
 **4. API Documentation**
 View the interactive Swagger/OpenAPI documentation here:
 [http://localhost:8083](http://localhost:8083)
@@ -174,6 +177,13 @@ The ledger core tests start real PostgreSQL and Kafka containers with Testcontai
 (cd payment-gateway && go test ./...)
 ```
 
+They cover:
+- A normal transfer, insufficient funds, and a currency mismatch.
+- The same message delivered twice, copies racing each other, and a reused key with different details.
+- 60 simultaneous transfers from one account, and transfers in opposite directions without a deadlock.
+- A temporary failure that succeeds on retry, and a permanent one that reaches the dead-letter topic.
+- Exact amounts through the gateway and the ledger, and rejection of invalid requests.
+
 ## 🛡 Design Decisions
 
 ### Why Hybrid (Go + Java)?
@@ -190,7 +200,17 @@ I utilized Go for the gateway to leverage its goroutines for handling concurrent
 - **Currency:** There is no conversion. A transfer is recorded as `FAILED` unless its currency matches both accounts.
 - **Result Events:** Published only after the database commit. A crash between the commit and the publish loses the event but not the transfer. PostgreSQL is the source of truth, and a transactional outbox would close that gap.
 
+## ⚠️ Current Limitations
+
+- There is no authentication, so anyone who can reach the API can request a transfer.
+- The API has no endpoint to look up the result of a transfer. Check the database or the `transfer-results` topic.
+- The default setup has one partition and one consumer, so transfers are processed one at a time.
+
 ## 🔮 Future Improvements
 
+- Add authentication and a check that the caller owns the source account.
+- Add a transfer status endpoint.
+- Replay messages from the dead-letter topic.
+- Use versioned database migrations instead of Hibernate schema updates.
 - Implement Distributed Tracing (Jaeger/OpenTelemetry).
 - Add Kubernetes (Helm Charts) for cloud deployment.
