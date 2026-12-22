@@ -38,7 +38,7 @@ func (h *TransferHandler) CreateTransfer(c *gin.Context) {
 	}
 
 	// 2. Send to Kafka (Async processing)
-	// We use the IdempotencyKey as the Kafka Key to ensure ordering if needed
+	// We use the IdempotencyKey as the Kafka Key so copies of a request stay in order
 	err := h.producer.SendTransferEvent(req.IdempotencyKey, req)
 	if err != nil {
 		h.logger.Error("Failed to publish event", zap.Error(err))
