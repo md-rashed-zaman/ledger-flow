@@ -34,7 +34,7 @@ public class TransferRequestConsumer {
 
         // 2. Process the Business Logic
         try {
-            ledgerService.processTransaction(tx);
+            ledgerService.processTransaction(tx, request.currency());
         } catch (DataIntegrityViolationException e) {
             // Another copy of this message committed first. Any other violation is a real error.
             if (!transactionRepository.existsByReferenceId(tx.getReferenceId())) {
@@ -47,8 +47,9 @@ public class TransferRequestConsumer {
     private void validate(TransferRequest request) {
         if (!StringUtils.hasText(request.idempotencyKey())
                 || !StringUtils.hasText(request.sourceAccount())
-                || !StringUtils.hasText(request.targetAccount())) {
-            throw new IllegalArgumentException("Missing idempotency key or account");
+                || !StringUtils.hasText(request.targetAccount())
+                || !StringUtils.hasText(request.currency())) {
+            throw new IllegalArgumentException("Missing idempotency key, account or currency");
         }
         // The database stores two decimals, so anything finer would be rounded silently
         if (request.amount() == null || request.amount().signum() <= 0 || request.amount().scale() > 2) {

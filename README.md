@@ -76,8 +76,8 @@ sequenceDiagram
     K->>J: Consume Event
     J->>D: BEGIN TRANSACTION
     J->>D: Check Idempotency Key
-    J->>D: Lock Both Accounts & Check Balance
-    alt Insufficient Funds
+    J->>D: Lock Both Accounts & Check Currency and Balance
+    alt Currency Mismatch or Insufficient Funds
         J->>D: Record FAILED Transaction
     else Sufficient Funds
         J->>D: Debit Alice / Credit Bob
@@ -187,6 +187,7 @@ I utilized Go for the gateway to leverage its goroutines for handling concurrent
 - **Idempotency:** The Ledger Core checks `reference_id` before processing. If two copies race past that check, the unique constraint on the column stops the second one and it is treated as already processed.
 - **Concurrency:** Both account rows are locked (`SELECT ... FOR NO KEY UPDATE`) in account number order, so simultaneous transfers cannot overwrite a balance and opposite transfers cannot deadlock.
 - **Money:** Amounts are exact decimals from the JSON request to the `numeric(38,2)` columns. Amounts with more than 2 decimal places are rejected.
+- **Currency:** There is no conversion. A transfer is recorded as `FAILED` unless its currency matches both accounts.
 - **Result Events:** Published only after the database commit. A crash between the commit and the publish loses the event but not the transfer. PostgreSQL is the source of truth, and a transactional outbox would close that gap.
 
 ## 🔮 Future Improvements

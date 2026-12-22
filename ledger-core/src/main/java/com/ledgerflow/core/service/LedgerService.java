@@ -31,7 +31,7 @@ public class LedgerService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public void processTransaction(Transaction tx) {
+    public void processTransaction(Transaction tx, String currency) {
         log.info("Processing transaction: {}", tx.getReferenceId());
 
         // 1. IDEMPOTENCY CHECK (The Guard)
@@ -52,6 +52,11 @@ public class LedgerService {
         // 3. Validation Logic
         if (source == null || target == null) {
             failTransaction(tx, "Invalid accounts");
+            return;
+        }
+
+        if (!currency.equals(source.getCurrency()) || !currency.equals(target.getCurrency())) {
+            failTransaction(tx, "Currency mismatch");
             return;
         }
 

@@ -208,6 +208,18 @@ class TransferFlowIntegrationTest {
     }
 
     @Test
+    void currencyThatDoesNotMatchTheAccountsIsRecordedAsFailedAndMovesNothing() {
+        producer.send(new ProducerRecord<>("transfer-requests", "euros",
+                json("euros", "ACC_ALICE", "ACC_BOB", "100.00").replace("USD", "EUR")));
+
+        awaitResult("euros", "FAILED");
+        assertThat(records("transfer-results", "euros").get(0).value()).contains("Currency mismatch");
+        assertThat(balance("ACC_ALICE")).isEqualByComparingTo("1000.00");
+        assertThat(balance("ACC_BOB")).isEqualByComparingTo("0.00");
+        assertThat(count("journal_entries", "transaction_id = 'euros'")).isZero();
+    }
+
+    @Test
     void transferThatKeepsFailingIsRetriedThenDeadLetteredAndNeverAnnounced() {
         failCommits("commit-fails", 1000);
 
