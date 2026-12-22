@@ -4,5 +4,3 @@ server:
 kafka:
   brokers: ["localhost:9092"]
   topic: "transfer-requests"
-  producer:
-    retry_max: 5

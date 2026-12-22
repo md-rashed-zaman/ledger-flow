@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: LedgerFlow API
   description: >
-    High-performance Event-Driven Ledger System. 
+    Event-Driven Ledger System.
     Handles money transfers with eventual consistency and double-entry bookkeeping.
   version: 1.0.0
 servers:
@@ -39,7 +39,7 @@ paths:
                     type: string
                     example: "pending"
         '400':
-          description: Invalid Input (e.g., negative amount).
+          description: Invalid Input (e.g., negative amount more than 2 decimal places, or same source and target account).
         '500':
           description: Internal Server Error (Kafka unavailable).
 
@@ -56,7 +56,7 @@ components:
       properties:
         idempotency_key:
           type: string
-          description: Unique ID to prevent double-spending (UUID recommended).
+          description: Unique ID to prevent double-spending (UUID recommended). Use a new one for every new transfer.
           example: "tx-unique-12345"
         source_account:
           type: string
@@ -64,12 +64,12 @@ components:
           example: "ACC_ALICE"
         target_account:
           type: string
-          description: The ID of the receiver.
+          description: The ID of the receiver. Must differ from source_account.
           example: "ACC_BOB"
         amount:
           type: number
-          format: double
-          description: Amount to transfer (Must be > 0).
+          description: Amount to transfer. Must be > 0, in plain notation, with at most 2 decimal places.
+          multipleOf: 0.01
           example: 100.50
         currency:
           type: string

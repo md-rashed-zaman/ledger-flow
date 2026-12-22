@@ -29,7 +29,7 @@ func NewKafkaProducer(brokers []string, topic string, logger *zap.Logger) (Produ
 	var producer sarama.SyncProducer
 	var err error
 
-	// --- INDUSTRY GRADE RETRY LOGIC ---
+	// Kafka may still be starting, so try 15 times with a fixed 2 second wait
 	maxRetries := 15
 	for i := 0; i < maxRetries; i++ {
 		producer, err = sarama.NewSyncProducer(brokers, config)
@@ -44,7 +44,6 @@ func NewKafkaProducer(brokers []string, topic string, logger *zap.Logger) (Produ
 
 		time.Sleep(2 * time.Second)
 	}
-	// ----------------------------------
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to kafka after retries: %w", err)
@@ -65,7 +64,7 @@ func (k *KafkaProducer) SendTransferEvent(key string, payload interface{}) error
 
 	msg := &sarama.ProducerMessage{
 		Topic: k.topic,
-		Key:   sarama.StringEncoder(key), // Ensures ordering for specific accounts if needed
+		Key:   sarama.StringEncoder(key), // Copies of the same request stay on one partition, in order
 		Value: sarama.ByteEncoder(bytes),
 	}
 
