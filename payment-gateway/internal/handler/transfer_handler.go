@@ -31,6 +31,12 @@ func (h *TransferHandler) CreateTransfer(c *gin.Context) {
 		return
 	}
 
+	if !req.HasValidAmount() {
+		h.logger.Warn("Invalid amount", zap.String("amount", req.Amount.String()))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "amount must be greater than 0 with at most 2 decimal places"})
+		return
+	}
+
 	// 2. Send to Kafka (Async processing)
 	// We use the IdempotencyKey as the Kafka Key to ensure ordering if needed
 	err := h.producer.SendTransferEvent(req.IdempotencyKey, req)
