@@ -37,7 +37,7 @@ spring:
         # FIX FOR GO INTEROP: Trust all packages and ignore type headers
         spring.json.trusted.packages: "*"
         spring.json.use.type.headers: false
-        spring.json.value.default.type: java.util.Map
+        spring.json.value.default.type: com.ledgerflow.core.model.TransferRequest
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
