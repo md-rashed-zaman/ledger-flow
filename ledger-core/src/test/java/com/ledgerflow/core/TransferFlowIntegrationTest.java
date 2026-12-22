@@ -145,6 +145,17 @@ class TransferFlowIntegrationTest {
     }
 
     @Test
+    void reusedKeyWithDifferentDetailsIsDeadLetteredAndLeavesTheFirstTransferAlone() {
+        send("reused", "ACC_ALICE", "ACC_BOB", "100.00");
+        send("reused", "ACC_ALICE", "ACC_BOB", "500.00");
+
+        awaitRecord("transfer-requests.DLT", "reused");
+        assertThat(records("transfer-requests.DLT", "reused").get(0).value()).contains("500.00");
+        assertThat(balance("ACC_ALICE")).isEqualByComparingTo("900.00");
+        assertThat(records("transfer-results", "reused")).hasSize(1);
+    }
+
+    @Test
     void duplicatesRacingEachOtherAreStoppedByTheUniqueConstraint(CapturedOutput log) throws Exception {
         try (Connection blocker = jdbc.getDataSource().getConnection()) {
             blocker.setAutoCommit(false);
@@ -251,8 +262,10 @@ class TransferFlowIntegrationTest {
         producer.send(new ProducerRecord<>("transfer-requests", "not-json", "not json"));
         send("negative", "ACC_ALICE", "ACC_BOB", "-50.00");
         send("sub-cent", "ACC_ALICE", "ACC_BOB", "0.001");
+        send("same-account", "ACC_ALICE", "ACC_ALICE", "10.00");
 
         awaitRecord("transfer-requests.DLT", "not-json");
+        awaitRecord("transfer-requests.DLT", "same-account");
         awaitRecord("transfer-requests.DLT", "negative");
         awaitRecord("transfer-requests.DLT", "sub-cent");
         assertThat(records("transfer-requests.DLT", "not-json").get(0).value()).isEqualTo("not json");

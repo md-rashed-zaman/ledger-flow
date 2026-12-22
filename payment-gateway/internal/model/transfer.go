@@ -9,7 +9,7 @@ import (
 type TransferRequest struct {
 	IdempotencyKey string      `json:"idempotency_key" binding:"required"` // Unique ID to prevent double spending
 	SourceAccount  string      `json:"source_account" binding:"required"`
-	TargetAccount  string      `json:"target_account" binding:"required"`
+	TargetAccount  string      `json:"target_account" binding:"required,nefield=SourceAccount"`
 	Amount         json.Number `json:"amount" binding:"required"`         // Kept as text, a float64 would round it
 	Currency       string      `json:"currency" binding:"required,len=3"` // e.g., USD
 }

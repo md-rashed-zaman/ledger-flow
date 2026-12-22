@@ -2,7 +2,6 @@ package com.ledgerflow.core.event;
 
 import com.ledgerflow.core.model.Transaction;
 import com.ledgerflow.core.model.TransferRequest;
-import com.ledgerflow.core.repository.TransactionRepository;
 import com.ledgerflow.core.service.LedgerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +16,6 @@ import org.springframework.util.StringUtils;
 public class TransferRequestConsumer {
 
     private final LedgerService ledgerService;
-    private final TransactionRepository transactionRepository;
 
     // Exceptions are left to the error handler in KafkaErrorConfig (retry, then dead-letter topic)
     @KafkaListener(topics = "transfer-requests", groupId = "ledger-group")
@@ -37,7 +35,7 @@ public class TransferRequestConsumer {
             ledgerService.processTransaction(tx, request.currency());
         } catch (DataIntegrityViolationException e) {
             // Another copy of this message committed first. Any other violation is a real error.
-            if (!transactionRepository.existsByReferenceId(tx.getReferenceId())) {
+            if (!ledgerService.isAlreadyProcessed(tx)) {
                 throw e;
             }
             log.warn("Duplicate transaction stopped by unique constraint: {}", tx.getReferenceId());
@@ -50,6 +48,9 @@ public class TransferRequestConsumer {
                 || !StringUtils.hasText(request.targetAccount())
                 || !StringUtils.hasText(request.currency())) {
             throw new IllegalArgumentException("Missing idempotency key, account or currency");
+        }
+        if (request.sourceAccount().equals(request.targetAccount())) {
+            throw new IllegalArgumentException("Source and target account must be different");
         }
         // The database stores two decimals, so anything finer would be rounded silently
         if (request.amount() == null || request.amount().signum() <= 0 || request.amount().scale() > 2) {

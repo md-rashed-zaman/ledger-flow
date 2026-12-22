@@ -184,7 +184,7 @@ I utilized Go for the gateway to leverage its goroutines for handling concurrent
 
 - **Gateway Startup:** The Go producer tries to connect to Kafka up to 15 times, waiting a fixed 2 seconds between attempts.
 - **Consumer Retries:** If processing fails, the Ledger Core retries with exponential backoff (1s, 2s, 4s), then moves the message to the `transfer-requests.DLT` topic. Invalid messages go there without retries. Nothing replays that topic automatically.
-- **Idempotency:** The Ledger Core checks `reference_id` before processing. If two copies race past that check, the unique constraint on the column stops the second one and it is treated as already processed.
+- **Idempotency:** The Ledger Core checks `reference_id` before processing. If two copies race past that check, the unique constraint on the column stops the second one and it is treated as already processed. A key reused with a different amount or account is not a duplicate, so it goes to the dead-letter topic.
 - **Concurrency:** Both account rows are locked (`SELECT ... FOR NO KEY UPDATE`) in account number order, so simultaneous transfers cannot overwrite a balance and opposite transfers cannot deadlock.
 - **Money:** Amounts are exact decimals from the JSON request to the `numeric(38,2)` columns. Amounts with more than 2 decimal places are rejected.
 - **Currency:** There is no conversion. A transfer is recorded as `FAILED` unless its currency matches both accounts.

@@ -37,7 +37,7 @@ public class LedgerService {
         // 1. IDEMPOTENCY CHECK (The Guard)
         // If we already have a transaction with this ID, stop immediately.
         // Copies that race past this check are stopped by the unique constraint on referenceId.
-        if (transactionRepository.existsByReferenceId(tx.getReferenceId())) {
+        if (isAlreadyProcessed(tx)) {
             log.warn("Duplicate transaction detected: {}. Skipping.", tx.getReferenceId());
             return;
         }
@@ -105,6 +105,21 @@ public class LedgerService {
 
         // 5. NOTIFY (Close the Loop)
         sendNotification(tx.getReferenceId(), "COMPLETED", "Transfer successful");
+    }
+
+    /** A reused key with different details is a caller mistake, not a duplicate, so it is rejected. */
+    public boolean isAlreadyProcessed(Transaction tx) {
+        Transaction existing = transactionRepository.findByReferenceId(tx.getReferenceId()).orElse(null);
+        if (existing == null) {
+            return false;
+        }
+        if (!existing.getSourceAccount().equals(tx.getSourceAccount())
+                || !existing.getTargetAccount().equals(tx.getTargetAccount())
+                || existing.getAmount().compareTo(tx.getAmount()) != 0) {
+            throw new IllegalArgumentException(
+                    "Idempotency key reused with different details: " + tx.getReferenceId());
+        }
+        return true;
     }
 
     private void failTransaction(Transaction tx, String reason) {

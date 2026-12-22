@@ -21,13 +21,15 @@ func (f *fakeProducer) SendTransferEvent(_ string, payload interface{}) error {
 
 func (f *fakeProducer) Close() error { return nil }
 
-func post(amount string) (int, []string) {
+func post(amount string) (int, []string) { return postTo("B", amount) }
+
+func postTo(target, amount string) (int, []string) {
 	gin.SetMode(gin.TestMode)
 	producer := &fakeProducer{}
 	r := gin.New()
 	r.POST("/api/v1/transfer", NewTransferHandler(producer, zap.NewNop()).CreateTransfer)
 
-	body := `{"idempotency_key":"k","source_account":"A","target_account":"B","amount":` + amount + `,"currency":"USD"}`
+	body := `{"idempotency_key":"k","source_account":"A","target_account":"` + target + `","amount":` + amount + `,"currency":"USD"}`
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/transfer", strings.NewReader(body)))
 	return w.Code, producer.sent
@@ -47,5 +49,11 @@ func TestInvalidAmountIsRejected(t *testing.T) {
 		if code, sent := post(amount); code != http.StatusBadRequest || len(sent) != 0 {
 			t.Errorf("amount %s: status %d, sent %v", amount, code, sent)
 		}
+	}
+}
+
+func TestTransferToSameAccountIsRejected(t *testing.T) {
+	if code, sent := postTo("A", "10.00"); code != http.StatusBadRequest || len(sent) != 0 {
+		t.Errorf("status %d, sent %v", code, sent)
 	}
 }
